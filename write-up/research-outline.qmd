@@ -1,0 +1,61 @@
+---
+format: typst
+bibliography: references.bib
+bibliographystyle: cse-name-year
+---
+
+# Research outline
+
+## Background
+
+Cellular programming has been shown to restore youthful functions across multiple tissues. In [@lapasset2011], a full programming was applied to aged human cells in-vitro, and proved, for the first time, that the aging clock of human centenarians can be completely reset. On the other hand, however, OSKM induced cellular reprogramming can be also associated with tumor development as show in [@abad2013a], [@senís2018].
+
+Researches has since focused on partially reprogramming, aiming at reversing the age clock while keeping the identity of the cells. Researches such as [@ocampo2016a; @browder2022a] have used a cyclic induction approach and demonstrated cell function can be restored without entering IPSC state. Especially, [@gill2022a], pin-pointed an optimal induction at 13 days. This research has been very significant as it shows that the effectiveness and side effect of partially reprogramming can be precisely decoupled and controlled by optimizing factor combinations and pulsatile dosing schedules. Some investigation, for example, [@roux2022; @guan2022] has also shown promising results from investigating the combinations of OSKM factors as well as dosing schedules.
+
+The main challenges in partial reprogramming is the vast parameter space derived from factor combinations, expression levels, dosing frequency and cell-specific responses. As the number of variables increase, the number of possible controls space grows combinatorially [@duan2019; @wytock2024], making it impossible to be exhaustively searched by wet-experiment.
+
+With the development of advanced computation methods, a whole collection of tools has been made available to molecular biologists. Generalised Pretrained Model (GPT). For example, frameworks like PRESCIENT [@yeo2021] and related trajectory-inference models [@tong2020; @huguet2022] demonstrate that statistical and deep learning approaches can effectively capture underlying cell dynamics, modeling cell fate transitions as continuous drift-diffusion processes on the epigenetic landscape.
+
+Building on this dynamical perspective, large-scale single cell foundation models such as GENETransformer [@theodoris2023] scGPT [@cui2023]. This class of models offer capability of decoding the complex gene regulator networks and predicting transcriptional responses to pertrubations. Further more, these models can be calibrated with dataset specific to cellular reprogramming.
+
+## Hypothesis
+
+This research plan proposes to further investigate the potential of cellular partial reprogramming to restore youthful function in aged fibroblasts.
+
+The central hypothesis is that the rejuvenating efficacy and adverse side effects of partial reprogramming can be precisely decoupled and controlled by optimizing minimal factor combinations and pulsatile dosing schedules; and that these optimal spatiotemporal regimens can be systematically identified in silico by combining foundation-model-driven state transition dynamics with stochastic trajectory simulation and optimization.
+
+## Methdology
+
+This research will start from in silico analysis of aged human dermal fibroblast reprogramming dynamics.
+
+### Cell Dynamics
+
+From bottom up, the underlying dynamics of cell responses can be modeled by an SDE [@lange2022; @yeo2021]:
+
+$$d\mathbf{X}_t = \mathbf{f}_\theta(\mathbf{X}_t, \mathbf{u}_t, \mathbf{c})\,dt + {\sigma}_\theta(\mathbf{X}_t, \mathbf{u}_t)\,d\mathbf{W}_t$$ {#eq-1}
+
+This research proposes to capture the drift element $\mathbf{f}_\theta(\mathbf{X}_t, \mathbf{u}_t, \mathbf{c})\,dt$ by using a pretrained single-cell foundation model (e.g., scGPT) augmented with Low-Rank Adaptation (LoRA) layers and a dedicated perturbation-encoding prefix. By using the core Transformer backbone to preserve foundational gene-regulatory priors while fine-tuning low-rank attention projections on time-course reprogramming datasets, the model efficiently maps current transcriptomic states $\mathbf{X}_t$, exogenous factor schedules $\mathbf{u}_t$, and static chromatin context $\mathbf{c}$ into directional state-transition velocities.
+
+To calibrate scGPT model, the following data set can be used:
+
+| Dataset | Description | Reference |
+|----------------|---------------------------------------|----------------|
+| GSE150637 | Time-course scRNA-seq and scATAC-seq atlas of human dermal fibroblasts (HDFs) undergoing OSKM reprogramming across Days 0, 3, 7, 14, and 21, capturing bifurcating trajectories toward pluripotency and intermediate states. | [@liu2020] |
+| GSE100345 | High-resolution single-cell transcriptome and chromatin accessibility profiles (\>33,400 cells) of human fibroblasts (BJ) across Days 0, 2, 8, 12, and 16. | [@xing2020] |
+| GSE176206 | Single-cell genomics dataset profiling young and aged primary cells subjected to 3-day pulse / 3-day chase regimens and pooled screens of all possible OSKM factor subsets. | [@roux2022] |
+| GSE165180 | Multi-omic (RNA-seq and DNA methylation) benchmark of middle-aged human dermal fibroblasts (38–53 yrs) induced with OSKM for 10, 13, 15, and 17 days followed by 4–5 weeks of factor-free recovery. Used to calibrate human epigenetic rejuvenation boundaries and perform held-out validation on the Day 13 optimal window. | [@gill2022] |
+
+To capture cell-to-cell heterogeneity and stochastic fate bifurcations, the diffusion term $\boldsymbol{\sigma}_\theta(\mathbf{X}_t, \mathbf{u}_t)\,d\mathbf{W}_t$ is modeled as a state-dependent, anisotropic noise process in the foundation model's latent space via a heteroscedastic output head. This ensures random fluctuations respect underlying gene-regulatory covariance structures and are calibrated against empirical population distributions using optimal transport (Sinkhorn divergence) loss.
+
+### Optimisation
+
+With cell dynamic simulation in place, the control of OSKM factors and dosing schedule can be formulated as a stochastic optimal control problem: \begin{equation}
+\begin{aligned}
+\mathbf{U}^* = \arg\max_{\mathbf{U} \in \mathcal{U}} \quad & \mathbb{E}_{\mathbf{X}_{0:T} \sim P_\theta} \Big[ \mathcal{R}(\mathbf{X}_T) + \lambda_{\text{id}}\,\mathcal{I}(\mathbf{X}_T) \Big] - \lambda_{\text{sparse}} \|\mathbf{U}\|_{2,0} - \lambda_{\text{pulse}} \sum_{t=0}^{T-1} \|\mathbf{u}_{t+1} - \mathbf{u}_t\|_1 \\
+\text{subject to} \quad & \mathbb{P}\Big( \exists\, t \in [0, T] : \mathbf{X}_t \in \Omega_{\text{pluri}} \cup \Omega_{\text{hybrid}} \Big) \leq \delta_{\text{safe}}
+\end{aligned}
+\end{equation} where $\mathbf{U} = [\mathbf{u}_0, \dots, \mathbf{u}_{T-1}] \in \mathcal{U} \subseteq [0, 1]^{K \times T}$ denotes the spatiotemporal dosing matrix across $K$ candidate factors (Oct4, Sox2, Klf4, c-Myc) and $T$ discrete time steps. $\mathcal{R}(\mathbf{X}_T)$ and $\mathcal{I}(\mathbf{X}_T)$ evaluate terminal epigenetic rejuvenation and somatic fibroblast identity retention, respectively. The group-sparsity norm $\|\mathbf{U}\|_{2,0} = \sum_{k=1}^K \mathbb{I}(\|\mathbf{U}_{k,:}\|_2 > 0)$ enforces factor compression by penalising the number of active factors, while the total-variation penalty $\sum \|\mathbf{u}_{t+1} - \mathbf{u}_t\|_1$ prevents experimentally infeasible high-frequency dosing switches. Finally, the probabilistic safety constraint bounds the Monte Carlo risk of any cell trajectory crossing into the pluripotency attractor ($\Omega_{\text{pluri}}$) or tumorigenic hybrid epigenetic states ($\Omega_{\text{hybrid}}$) below a strict tolerance $\delta_{\text{safe}}$.
+
+### Dry-to-Wet Calibraiton
+
+To calibrate

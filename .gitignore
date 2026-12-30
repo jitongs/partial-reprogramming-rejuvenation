@@ -1,0 +1,5 @@
+*.js
+*.html
+*.css
+*.woff
+write-up/.quarto/typst/available-fonts.json
